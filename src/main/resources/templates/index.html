@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Stock Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .card { border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: none; }
+        table th { background-color: #f8f9fa !important; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.85rem; }
+        
+        .text-green { color: #198754 !important; font-weight: bold; }
+        .text-red { color: #dc3545 !important; font-weight: bold; }
+        
+        .badge-buy { background-color: #198754; color: white; }
+        .badge-sell { background-color: #dc3545; color: white; }
+        .badge-hold { background-color: #6c757d; color: white; }
+
+        /* Custom Logo Container */
+        .logo-container {
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            color: white;
+            font-weight: 600;
+            font-size: 1.25rem;
+        }
+        .logo-svg {
+            width: 40px;
+            height: 40px;
+            margin-right: 10px;
+            border-radius: 8px;
+            transition: transform 0.2s;
+        }
+        .logo-container:hover .logo-svg {
+            transform: scale(1.05);
+        }
+
+        /* Bottom Left Provider Badge */
+        #providerBadge {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background-color: #343a40;
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .status-dot {
+            height: 10px;
+            width: 10px;
+            background-color: #28a745;
+            border-radius: 50%;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container">
+        <!-- Clickable Logo Wrapper -->
+        <a href="https://mohamedjasith.vercel.app/" target="_blank" class="logo-container">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="logo-svg">
+              <defs>
+                <linearGradient id="trade" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#00D6A0"/>
+                  <stop offset="100%" stop-color="#00C8FF"/>
+                </linearGradient>
+              </defs>
+              <rect width="512" height="512" rx="116" fill="#080D18"/>
+              <path d="M110 337 L110 285 M110 285 L110 245" stroke="url(#trade)" stroke-width="22" stroke-linecap="round"/>
+              <rect x="153" y="220" width="48" height="145" rx="12" fill="url(#trade)"/>
+              <rect x="232" y="164" width="48" height="201" rx="12" fill="url(#trade)"/>
+              <rect x="311" y="115" width="48" height="250" rx="12" fill="url(#trade)"/>
+              <path d="M105 211 L195 151 L257 184 L386 75" fill="none" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M326 75 H386 V135" fill="none" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Live Stock Monitor
+        </a>
+        
+        <div class="d-flex mt-3 mt-lg-0">
+            <a href="/charts" class="btn btn-outline-light me-2">View Charts</a>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addStockModal">+ Add Stock</button>
+            <button class="btn btn-success ms-2" data-bs-toggle="modal" data-bs-target="#uploadCsvModal">Upload CSV</button>
+        </div>
+    </div>
+</nav>
+
+<!-- Provider Badge (Bottom Left) -->
+<div id="providerBadge">
+    <span class="status-dot"></span>
+    <span>Data Source: <strong id="providerName">Waiting...</strong></span>
+</div>
+
+<div class="container">
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    
+    <div class="card p-3 table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th>Live Price</th>
+                    <th>% Change</th>
+                    <th>Entry</th>
+                    <th>Target 1</th>
+                    <th>Target 2</th>
+                    <th>Target 3</th>
+                    <th>Stop Loss</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="stockTableBody">
+                <tr th:each="stock : ${stocks}">
+                    <td class="fw-bold" th:text="${stock.symbol}">TCS</td>
+                    <td th:text="${stock.livePrice != null ? #numbers.formatDecimal(stock.livePrice, 1, 2) : 'N/A'}">0.00</td>
+                    
+                    <td th:if="${stock.percentChange != null}" th:classappend="${stock.percentChange >= 0 ? 'text-green' : 'text-red'}" th:text="${(stock.percentChange >= 0 ? '+' : '') + #numbers.formatDecimal(stock.percentChange, 1, 2) + '%'}">+1.5%</td>
+                    <td th:if="${stock.percentChange == null}">-</td>
+
+                    <td th:text="${stock.entry}">0.00</td>
+                    <td th:text="${stock.target1}">0.00</td>
+                    <td th:text="${stock.target2}">0.00</td>
+                    <td th:text="${stock.target3 != null ? stock.target3 : '-'}">-</td>
+                    <td th:text="${stock.stopLoss}">0.00</td>
+                    
+                    <td th:text="${stock.status != null ? stock.status : 'Watch'}" 
+                        th:classappend="${stock.status != null and (stock.status == 'In Profit' or #strings.contains(stock.status, 'Target')) ? 'text-green' : (stock.status == 'Stop Loss Hit' ? 'text-red' : '')}">
+                        Watch
+                    </td>
+                    
+                    <td>
+                        <span th:if="${stock.action == 'BUY'}" class="badge badge-buy">BUY</span>
+                        <span th:if="${stock.action == 'SELL'}" class="badge badge-sell">SELL</span>
+                        <span th:if="${stock.action == 'HOLD' or stock.action == null}" class="badge badge-hold">HOLD</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modals (Add Stock & Upload CSV) -->
+<div class="modal fade" id="addStockModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/add-stock" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Stock</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2"><label>Symbol</label><input type="text" name="symbol" class="form-control" required></div>
+                    <div class="mb-2"><label>Entry Price</label><input type="number" step="0.01" name="entry" class="form-control" required></div>
+                    <div class="mb-2"><label>Target 1</label><input type="number" step="0.01" name="target1" class="form-control" required></div>
+                    <div class="mb-2"><label>Target 2</label><input type="number" step="0.01" name="target2" class="form-control" required></div>
+                    <div class="mb-2"><label>Target 3 (Optional)</label><input type="number" step="0.01" name="target3" class="form-control"></div>
+                    <div class="mb-2"><label>Stop Loss</label><input type="number" step="0.01" name="stopLoss" class="form-control" required></div>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Stock</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="uploadCsvModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/upload-csv" method="post" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title">Bulk Upload (CSV)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">Format: Symbol, Entry, Target1, Target2, Target3, StopLoss</p>
+                    <input type="file" name="file" class="form-control" accept=".csv" required>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-success">Upload</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    async function updateTable() {
+        try {
+            const response = await fetch('/api/stocks');
+            const stocks = await response.json();
+            const tbody = document.getElementById('stockTableBody');
+            
+            // Update Provider Badge based on the first stock's source
+            if (stocks.length > 0 && stocks[0].dataSource) {
+                document.getElementById('providerName').innerText = stocks[0].dataSource;
+            }
+
+            tbody.innerHTML = ''; 
+            stocks.forEach(stock => {
+                const row = document.createElement('tr');
+                const livePrice = stock.livePrice ? stock.livePrice.toFixed(2) : 'N/A';
+                const target3 = stock.target3 ? stock.target3 : '-';
+                const pChange = stock.percentChange;
+                
+                let pChangeHtml = '-';
+                if(pChange !== null && pChange !== undefined) {
+                    const colorClass = pChange >= 0 ? 'text-green' : 'text-red';
+                    const sign = pChange >= 0 ? '+' : '';
+                    pChangeHtml = `<span class="${colorClass}">${sign}${pChange.toFixed(2)}%</span>`;
+                }
+
+                let statusHtml = stock.status || 'Watch';
+                if (statusHtml === 'In Profit' || statusHtml.includes('Target')) {
+                    statusHtml = `<span class="text-green">${statusHtml}</span>`;
+                } else if (statusHtml === 'Stop Loss Hit') {
+                    statusHtml = `<span class="text-red">${statusHtml}</span>`;
+                }
+
+                let actionBadge = '<span class="badge badge-hold">HOLD</span>';
+                if(stock.action === 'BUY') actionBadge = '<span class="badge badge-buy">BUY</span>';
+                if(stock.action === 'SELL') actionBadge = '<span class="badge badge-sell">SELL</span>';
+
+                row.innerHTML = `
+                    <td class="fw-bold">${stock.symbol}</td>
+                    <td>${livePrice}</td>
+                    <td>${pChangeHtml}</td>
+                    <td>${stock.entry}</td>
+                    <td>${stock.target1}</td>
+                    <td>${stock.target2}</td>
+                    <td>${target3}</td>
+                    <td>${stock.stopLoss}</td>
+                    <td>${statusHtml}</td>
+                    <td>${actionBadge}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        } catch (error) { console.error("Error:", error); }
+    }
+    setInterval(updateTable, 3000);
+</script>
+</body>
+</html>

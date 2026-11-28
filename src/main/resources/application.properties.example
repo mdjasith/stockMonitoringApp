@@ -1,0 +1,12 @@
+# MySQL Configuration
+spring.datasource.url=jdbc:mysql://localhost:3306/stock_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+spring.datasource.username=YOUR_DB_USERNAME
+spring.datasource.password=YOUR_DB_PASSWORD
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+spring.jpa.defer-datasource-initialization=true
+spring.sql.init.mode=always
+
+# --- API KEYS ---
+indianapi.api.key=YOUR_INDIANAPI_KEY
+indianapi.api.url=https://stock.indianapi.in/stock
